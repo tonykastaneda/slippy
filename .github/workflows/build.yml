@@ -40,6 +40,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # A release ad hoc signed is blocked by Gatekeeper on every other Mac
+      # ("can't be checked for malicious software"), so a tag never ships one.
+      - name: A release must be signed and notarized
+        if: startsWith(github.ref, 'refs/tags/v') && (env.HAS_CERT != 'true' || env.HAS_NOTARY != 'true')
+        run: |
+          echo "::error::Releases need MACOS_CERT_P12, MACOS_CERT_PASSWORD, APPLE_ID, APPLE_APP_PASSWORD (secrets) and APPLE_TEAM_ID (variable)."
+          exit 1
+
       - name: Download the SDKs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,6 +115,10 @@ jobs:
             # Stapling lets Gatekeeper check offline; a plug-in bundle may not
             # take a ticket, and it still passes online without one.
             xcrun stapler staple "$bundle" || echo "::warning::Couldn't staple $bundle; Gatekeeper will check online."
+            # What a teammate's Mac will decide: it must say "accepted" and "Notarized Developer ID".
+            spctl --assess -vvv --type install "$bundle" 2>&1 | tee "$RUNNER_TEMP/spctl.txt"
+            grep -q "Notarized Developer ID" "$RUNNER_TEMP/spctl.txt" || { echo "::error::Gatekeeper doesn't accept $bundle"; exit 1; }
+            lipo -archs "$bundle"/Contents/MacOS/* | grep -q "x86_64 arm64" || { echo "::error::$bundle isn't universal"; exit 1; }
           done
 
       - name: Package

@@ -78,7 +78,7 @@ vpath %.cpp $(sort $(dir $(SOURCES)))
 vpath %.mm $(sort $(dir $(MM_SOURCES)))
 
 CXX      := clang++
-ARCH     := -arch arm64 -mmacosx-version-min=12.0
+ARCH     ?= -arch arm64 -arch x86_64 -mmacosx-version-min=12.0
 INCLUDES := -Iillustrator -Ishared -I$(BUILD) -I$(COMMON)/includes \
 	-I$(API)/illustrator -I$(API)/illustrator/actions -I$(API)/pica_sp -I$(API)/ate
 CXXFLAGS := $(ARCH) -std=c++17 -stdlib=libc++ -x objective-c++ -O2 -g \

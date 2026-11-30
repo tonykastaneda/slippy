@@ -53,9 +53,12 @@ at build time, and the website shows the latest release. To release: update
 match `VERSION`.
 
 **CI** (`.github/workflows/build.yml`) builds all four on every push to `main`
-and on pull requests: macOS (signed with Developer ID and notarized once the
-secrets are set, ad hoc until then) and Windows x64 / ARM64. Download them from
-the run's artifacts; a `v*` tag publishes them as a release. The SDKs come from
+and on pull requests: macOS universal (Apple Silicon + Intel; signed with
+Developer ID and notarized once the secrets are set, ad hoc until then) and
+Windows x64 / ARM64. Download them from the run's artifacts; a `v*` tag
+publishes them as a release, and fails unless the macOS secrets below are set
+and Gatekeeper accepts the notarized bundles. An ad hoc signed plug-in is
+blocked on every other Mac. The SDKs come from
 this private repo's `sdk-illustrator-2026` and `sdk-photoshop-2026` releases.
 
 | Setting | What |
