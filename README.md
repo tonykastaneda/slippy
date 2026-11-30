@@ -65,9 +65,13 @@ this private repo's `sdk-illustrator-2026` and `sdk-photoshop-2026` releases.
 |---|---|
 | secret `MACOS_CERT_P12` | base64 of the Developer ID Application certificate, exported as a .p12 |
 | secret `MACOS_CERT_PASSWORD` | that .p12's password |
-| secret `APPLE_ID` | the Apple ID email |
-| secret `APPLE_APP_PASSWORD` | an app-specific password for that Apple ID |
+| secret `APPLE_API_KEY_P8` | base64 of an App Store Connect API key (.p8, Developer role) |
+| secret `APPLE_API_KEY_ID` | that key's Key ID |
+| secret `APPLE_API_ISSUER_ID` | the Issuer ID (App Store Connect → Users and Access → Integrations) |
 | variable `APPLE_TEAM_ID` | the developer team (GM98GV6S97) |
+
+Notarization uses the API key rather than an Apple ID and app-specific password,
+which stop working whenever the Apple ID's password changes.
 
 ## Connecting an agent
 
