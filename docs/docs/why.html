@@ -70,6 +70,13 @@ at a glance whether an agent is working.</p>
 plug-ins. In Photoshop, <code>ps.batchplay</code> plays any action descriptor, the same thing Photoshop's own recorded actions use,
 so if Photoshop can do it, an agent can.</p>
 
+<h2 id="preflight">It checks the file before it prints</h2>
+<p><code>document.preflight</code> reads the whole document in one call and changes nothing: missing fonts, text that doesn't fit
+its frame, images below the resolution you set, linked files that aren't there, hairline strokes, overprint (white overprint
+called out), spot colors in use and hidden art. Each finding comes back with a count and the ids to look at, so an agent can fix
+what it finds and check again. <code>document.fonts</code> lists every font the document uses and flags the missing ones, and
+<code>document.export</code> takes an Adobe PDF preset such as PDF/X-4.</p>
+
 <h2 id="local">It stays on your computer</h2>
 <p>Slippy's server only listens on your own machine (<code>127.0.0.1</code>), needs your token, and refuses web pages, so a
 website can't reach it. Your documents never leave your computer; only your agent sees what it asks for.</p>

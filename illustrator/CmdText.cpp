@@ -300,6 +300,9 @@ json::Value FeaturesJson(ATE::ITextRange range)
 
 // ---- commands
 
+bool Overset(AIArtHandle frame);
+json::Value MissingFontsIn(AIArtHandle frame);
+
 json::Value TextGet(const json::Value& p)
 {
 	json::Value out = json::Value::MakeArray();
@@ -312,6 +315,9 @@ json::Value TextGet(const json::Value& p)
 		AIBool8 linked = false;
 		if (!sAITextFrame->PartOfLinkedText(a, &linked) && linked) v["threaded"] = true;
 		v["format"] = FeaturesJson(RangeOf(a, p));
+		if (Overset(a)) v["overset"] = true;
+		json::Value missing = MissingFontsIn(a);
+		if (missing.size()) v["missingFonts"] = missing;
 		out.push(v);
 	}
 	return out;
@@ -423,6 +429,87 @@ std::vector<AIArtHandle> AllTextFrames()
 		for (ai::int32 i = 0; i < n; i++) out.push_back((*matches)[i]);
 		sSPBlocks->FreeBlock(matches);
 	}
+	return out;
+}
+
+// ---- fonts in use, missing fonts and overset text
+
+// The distinct fonts a frame's text runs use, in order of first use.
+std::vector<AIFontKey> FontKeysIn(AIArtHandle frame)
+{
+	std::vector<AIFontKey> out;
+	if (!sAITextFrame || !sAIFont || !ATE::sCharFeatures) return out;
+	TextRangeRef ref = nullptr;
+	if (sAITextFrame->GetATETextRange(frame, &ref) || !ref) return out;
+	ATE::ITextRange range(ref);
+	for (ATE::ITextRunsIterator runs = range.GetTextRunsIterator(); runs.IsNotDone(); runs.Next()) {
+		ATE::ICharFeatures c = runs.Item().GetUniqueCharFeatures();
+		if (c.IsNull()) continue;
+		bool set = false;
+		ATE::IFont font = c.GetFont(&set);
+		if (!set || font.IsNull()) continue;
+		AIFontKey key = nullptr;
+		if (sAIFont->FontKeyFromFont(font.GetRef(), &key) || !key) continue;
+		if (std::find(out.begin(), out.end(), key) == out.end()) out.push_back(key);
+	}
+	return out;
+}
+
+// A missing font is stood in for by a faux one (AIFont.h: "fauxed for a missing font").
+bool FontMissing(AIFontKey key)
+{
+	AIFontStyle info = {};
+	return !sAIFont->GetFontInfo(key, &info) && info.fauxedInstalled;
+}
+
+// Area or path text with more text than fits: the frame's range with the
+// overflow is longer than without it. Point text never overflows.
+bool Overset(AIArtHandle frame)
+{
+	if (!sAITextFrame) return false;
+	AITextFrameType type = kPointTextType;
+	if (sAITextFrame->GetType(frame, &type) || type == kPointTextType) return false;
+	TextFrameRef ref = nullptr;
+	if (sAITextFrame->GetATETextFrame(frame, &ref) || !ref) return false;
+	ATE::ITextFrame tf(ref);
+	if (tf.IsNull()) return false;
+	return tf.GetTextRange(true).GetSize() > tf.GetTextRange(false).GetSize();
+}
+
+// The missing fonts a frame uses, as FontJson.
+json::Value MissingFontsIn(AIArtHandle frame)
+{
+	json::Value out = json::Value::MakeArray();
+	if (!sAIFont) return out;
+	for (AIFontKey k : FontKeysIn(frame)) if (FontMissing(k)) out.push(FontJson(k));
+	return out;
+}
+
+json::Value DocumentFonts(const json::Value&)
+{
+	ActiveDocument();
+	Need(sAIFont, "The font suite");
+	std::vector<AIFontKey> keys;
+	std::map<AIFontKey, json::Value> frames;
+	std::vector<AIArtHandle> all = AllTextFrames();
+	for (AIArtHandle a : all)
+		for (AIFontKey k : FontKeysIn(a)) {
+			if (!frames.count(k)) { keys.push_back(k); frames[k] = json::Value::MakeArray(); }
+			frames[k].push(ArtId(a));
+		}
+	json::Value list = json::Value::MakeArray();
+	int missing = 0;
+	for (AIFontKey k : keys) {
+		json::Value v = FontJson(k);
+		if (FontMissing(k)) { v["missing"] = true; missing++; }
+		v["frames"] = (double) frames[k].size();
+		v["ids"] = frames[k];
+		list.push(v);
+	}
+	json::Value out;
+	out["fonts"] = list;
+	out["missing"] = missing;
+	out["textFrames"] = (double) all.size();
 	return out;
 }
 
@@ -564,6 +651,11 @@ json::Value StyleDeleteText(const json::Value& p, bool paragraph)
 
 } // namespace
 
+// For the preflight (CmdPreflight.cpp).
+std::vector<AIArtHandle> EveryTextFrame() { return AllTextFrames(); }
+bool IsTextOverset(AIArtHandle frame) { return Overset(frame); }
+json::Value TextMissingFonts(AIArtHandle frame) { return MissingFontsIn(frame); }
+
 void AddTextCommands(CommandTable& t)
 {
 	const char* ids = "string[] - text frame ids (default: the selection)";
@@ -579,7 +671,7 @@ void AddTextCommands(CommandTable& t)
 			v[kv.first] = kv.second;
 		return v;
 	};
-	t["text.get"] = {"Text frames (default: the selection): kind (point / area / path), contents, and their formatting (font, size, leading, color, alignment...; \"mixed\" where it varies).",
+	t["text.get"] = {"Text frames (default: the selection): kind (point / area / path), contents, and their formatting (font, size, leading, color, alignment...; \"mixed\" where it varies); overset: true when area / path text doesn't fit, missingFonts when a font isn't installed.",
 		Params({{"ids", ids}, {"id", "string"}, {"range", range}}), TextGet, false};
 	t["text.format"] = {"Format text (default: the selection's frames), all of it or a 'range': character and paragraph settings, and case changes.",
 		chars(Params({{"ids", ids}, {"id", "string"}, {"range", range}, {"case", "upper | lower | title | sentence"}})), TextFormat, true};
@@ -596,6 +688,8 @@ void AddTextCommands(CommandTable& t)
 		Params({{"search", "string"}, {"matchCase", "boolean"}, {"ids", "string[]"}}), TextFind, false};
 	t["text.replace"] = {"Find and replace text in every frame (or the given ones).",
 		Params({{"search", "string"}, {"replace", "string"}, {"matchCase", "boolean"}, {"ids", "string[]"}}), TextReplace, true};
+	t["document.fonts"] = {"Fonts the document's text uses: PostScript name, family, style, how many frames and their ids, and missing: true for a font that isn't installed (Illustrator is showing a stand-in).",
+		Params({}), DocumentFonts, false};
 	t["font.list"] = {"Installed fonts (PostScript name, family, style); 'search' filters.", Params({{"search", "string"}, {"limit", "number (default 200)"}}), FontList, false};
 	t["charStyle.list"] = {"Character styles in the document.", Params({}), CharStyleList, false};
 	t["charStyle.create"] = {"New character style from character settings.", chars(Params({{"name", "string"}})), CharStyleCreate, true};

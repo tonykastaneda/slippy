@@ -58,6 +58,7 @@ AIDocumentHandle ActiveDocument();   // fails plainly when none is open
 // the document list has a row per window (Window > New Window repeats one).
 std::vector<std::pair<AIDocumentHandle, int>> OpenDocuments();
 std::string DocName(AIDocumentHandle doc);
+std::string DocPath(AIDocumentHandle doc);   // "" until it's saved
 
 std::string ArtId(AIArtHandle art);
 AIArtHandle ArtById(const std::string& idText);   // fails with kErrNotFound
@@ -81,6 +82,11 @@ void Placement(const json::Value& p, ai::int16& order, AIArtHandle& prep);
 
 std::string TextOf(AIArtHandle art);
 void SetText(AIArtHandle art, const std::string& text, const json::Value& p);
+// CmdText.cpp, for the preflight: every text frame in the document, whether
+// area / path text overflows, and the missing fonts a frame uses (font JSON).
+std::vector<AIArtHandle> EveryTextFrame();
+bool IsTextOverset(AIArtHandle frame);
+json::Value TextMissingFonts(AIArtHandle frame);
 
 // ---- paint
 
@@ -141,6 +147,7 @@ void AddPaintCommands(CommandTable& t);     // CmdPaint.cpp: swatch.*, spot.*, g
 void AddAppearanceCommands(CommandTable& t);   // CmdAppearance.cpp: style.*, appearance.*, effect.*
 void AddShapeCommands(CommandTable& t);
 void AddTextCommands(CommandTable& t);
+void AddPreflightCommands(CommandTable& t);  // CmdPreflight.cpp: document.preflight
 void AddDocumentCommands(CommandTable& t);  // CmdDocument.cpp: artboard.*, document settings, layer.tree, select.*, edit.*, guide.*, image.*, data      // CmdText.cpp: text.*, font.list, charStyle.*, paraStyle.*     // CmdShapes.cpp: shape.*, pathfinder.*, compound.*, path.*, envelope.*, repeat.*...
 
 } // namespace slippy

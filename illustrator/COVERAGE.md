@@ -126,6 +126,16 @@ back in the same shape.
 | Image Trace presets / options | | AIVectorize options dictionary | ✗ |
 | Slices, cloud documents, workspaces | | AISlicing, AICloudDocument, AIWorkspace | ✗ |
 
+## Phase 6 — preflight and print
+
+| Area | Commands | Suite | Status |
+|---|---|---|---|
+| Preflight | `document.preflight {checks, minPpi, hairline}` - missing fonts, overset / empty text, low-ppi images, missing links, hairline strokes, overprint (white called out), spot colors in use, hidden art; counts plus up to 50 ids each, read only | AIMatchingArt, AIFont, ATE, AIVectorize, AIPlaced, AIPathStyle | 🔨 |
+| Fonts in use | `document.fonts` - every font the text uses, frames and ids, `missing` for a fauxed (not installed) font | AIFont::GetFontInfo, ATE text runs | 🔨 |
+| Overset / missing fonts per frame | `text.get` adds `overset` and `missingFonts` | ATE ITextFrame::GetTextRange(overflow) | 🔨 |
+| PDF presets | `document.export {format: pdf, preset}` - built-in ("PDF/X-4:2008", "High Quality Print"...) or a custom preset by name | adobe_exportDocument, kAIPDFOptionSetNameKey | 🔨 |
+| Smooth paths | the Smooth tool | no SDK call | ✗ |
+
 ## Covered today
 
 `app.info`, `commands.list`, `document.*` (list, info, new, open, activate,

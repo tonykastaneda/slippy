@@ -921,6 +921,34 @@ void SaveAsNative(const std::string& path, const std::string& format)
 	Check(e, "Save As");
 }
 
+// PDF with a named Adobe PDF preset: play Export the way a recorded action
+// does, dialog off, with the preset's name (kAIPDFOptionSetNameKey 'opnm').
+// The built-in presets' names are bracketed; "PDF/X-4:2008" finds "[PDF/X-4:2008]".
+std::string PdfPresetName(const std::string& given)
+{
+	static const char* const builtIn[] = {"[Illustrator Default]", "[High Quality Print]", "[Press Quality]", "[Smallest File Size]",
+		"[PDF/X-1a:2001]", "[PDF/X-3:2002]", "[PDF/X-4:2008]"};
+	for (const char* b : builtIn) {
+		std::string name = b;
+		if (Lower(given) == Lower(name) || Lower(given) == Lower(name.substr(1, name.size() - 2))) return name;
+	}
+	return given;   // a custom preset, by its exact name
+}
+
+void ExportPdfWithPreset(const std::string& path, const std::string& preset)
+{
+	Need(sAIActionManager, "The action manager suite");
+	AIActionParamValueRef params = nullptr;
+	Check(sAIActionManager->AINewActionParamValue(&params), "AINewActionParamValue");
+	AIErr e = sAIActionManager->AIActionSetStringUS(params, 'name', U(path));
+	if (!e) e = sAIActionManager->AIActionSetString(params, 'frmt', "PDF File Format");
+	if (!e) e = sAIActionManager->AIActionSetString(params, 'extn', "pdf");
+	if (!e) e = sAIActionManager->AIActionSetStringUS(params, 'opnm', U(preset));
+	if (!e) e = sAIActionManager->PlayActionEvent("adobe_exportDocument", kDialogOff, params);
+	sAIActionManager->AIDeleteActionParamValue(params);
+	Check(e, "Export PDF with preset");
+}
+
 // ------------------------------------------------------------------ export
 
 // Short names agents use, and Illustrator's own name for each writer.
@@ -1152,9 +1180,17 @@ json::Value DocumentExport(const json::Value& p)
 	auto w = Writers().find(kind);
 	std::string format = w != Writers().end() ? w->second : p.str("format", "");
 	if (format.empty()) Fail(kErrInvalidParams, "say which format: png, jpg, pdf, svg, tiff, psd, webp... (or give the path an extension)");
-	ActiveDocument();
-	WriteTo(path, format);
+	AIDocumentHandle doc = ActiveDocument();
 	json::Value v;
+	if (p.has("preset")) {
+		if (kind != "pdf") Fail(kErrInvalidParams, "'preset' is for pdf exports");
+		std::string preset = PdfPresetName(ReqStr(p, "preset")), before = DocPath(doc);
+		ExportPdfWithPreset(path, preset);
+		v["preset"] = preset;
+		// Export writes a copy; say so if Illustrator moved the document instead.
+		if (DocPath(doc) != before) v["warning"] = "the document now points at the PDF - save it back to its .ai with document.save {path}";
+	}
+	else WriteTo(path, format);
 	v["path"] = path;
 	v["format"] = kind.empty() ? format : kind;
 	return v;
@@ -2001,7 +2037,8 @@ std::map<std::string, Command>& Table()
 				{"area", "\"artboard\" (default) | \"art\" - png/jpg"}, {"artboard", "number - which artboard (default: the one the id / ids sit on, else the active one)"},
 				{"id", "string - png/jpg: crop to this object (ids: several)"}, {"ids", "string[]"},
 				{"only", "boolean - with id / ids: render just those objects, nothing else around or under them (default false)"}, {"transparent", "boolean - png (default true)"},
-				{"quality", "number - jpg 1-100 (default 90)"}}), DocumentExport, false}},
+				{"quality", "number - jpg 1-100 (default 90)"},
+				{"preset", "string - pdf: an Adobe PDF preset, e.g. \"PDF/X-4:2008\", \"High Quality Print\", \"Press Quality\", \"PDF/X-1a:2001\", or a custom preset's exact name (default: the last PDF settings used)"}}), DocumentExport, false}},
 		{"document.formats", {"File formats Illustrator can save or export, by the names document.save takes.", Params({}), DocumentFormats, false}},
 		{"document.close", {"Close a document (default: the active one). Unsaved changes may prompt unless save=true.",
 			Params({{"index", "number"}, {"save", "boolean"}}), DocumentClose, true}},
@@ -2091,6 +2128,7 @@ std::map<std::string, Command>& Table()
 	AddShapeCommands(t);
 	AddTextCommands(t);
 	AddDocumentCommands(t);
+	AddPreflightCommands(t);
 	return t;
 	}();
 	return table;

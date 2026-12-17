@@ -307,6 +307,8 @@ Phrase Describe(const std::string& m, const json::Value& p, const json::Value& r
 	if (m == "text.find") return {"Searched text for " + Quote(p.str("search")), "search text"};
 	if (m == "text.replace") return {"Replaced " + Quote(p.str("search")) + " with " + Quote(p.str("replace")), "replace text"};
 	if (m == "font.list") return {"Looked up fonts", "look up fonts"};
+	if (m == "document.fonts") return {"Checked the document's fonts", "check the document's fonts"};
+	if (m == "document.preflight") return {"Preflighted the document", "preflight the document"};
 	if (m == "charStyle.list" || m == "paraStyle.list") return {"Looked at the text styles", "list text styles"};
 	if (m == "charStyle.create" || m == "paraStyle.create") return {"Made the text style " + Quote(p.str("name")), "make a text style"};
 	if (m == "charStyle.apply" || m == "paraStyle.apply") return {"Applied the text style " + Quote(p.str("name")), "apply a text style"};

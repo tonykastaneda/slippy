@@ -54,6 +54,7 @@ SOURCES := \
 	illustrator/CmdShapes.cpp \
 	illustrator/CmdText.cpp \
 	illustrator/CmdDocument.cpp \
+	illustrator/CmdPreflight.cpp \
 	$(COMMON)/source/Main.cpp \
 	$(COMMON)/source/Plugin.cpp \
 	$(COMMON)/source/Suites.cpp \

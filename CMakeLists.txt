@@ -83,6 +83,7 @@ add_library(SlippyIllustrator SHARED
 	illustrator/CmdShapes.cpp
 	illustrator/CmdText.cpp
 	illustrator/CmdDocument.cpp
+	illustrator/CmdPreflight.cpp
 	illustrator/SlippyPanelHostWin.cpp
 	${SHARED_SOURCES}
 	${COMMON}/source/Main.cpp
